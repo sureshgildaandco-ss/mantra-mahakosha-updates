@@ -57,7 +57,7 @@ window.MBK_REMOTE_UPDATE = {
                         "ref":  "प्रपंचसार तंत्र, शारदातिलक एवं देवी भागवत",
                         "viniyoga":  "2 मात्रा दीर्घ ईकार + अनुस्वार नाद",
                         "pitfall":  "इसे \u0027Hring\u0027 या \u0027Hreen\u0027 न बोलें; अंत में ओष्ठ बंद कर शुद्ध \u0027Hreem\u0027 का नाद करें।",
-                        "audioData":  "https://sureshgildaandco-ss.github.io/mantra-mahakosha-updates/Hreem.mp3"
+                        "audioData":  "https://sureshgildaandco-ss.github.io/mantra-mahakosha-updates/audio/m1.mp3"
                     },
                     {
                         "id":  "m2",
@@ -1624,5 +1624,5 @@ window.MBK_REMOTE_UPDATE = {
                         "audioData":  ""
                     }
                 ],
-    "version":  "v20261128-1443"
+    "version":  "v20261128-1458"
 };
