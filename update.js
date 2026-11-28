@@ -41,7 +41,7 @@ window.MBK_REMOTE_UPDATE = {
                          "en":  "Vedic"
                      }
                  ],
-    "appVersion":  "app_2026-11-28_17-15-55",
+    "appVersion":  "app_2026-11-28_19-07-35",
     "mantras":  [
                     {
                         "id":  "m1",
@@ -1625,6 +1625,6 @@ window.MBK_REMOTE_UPDATE = {
                         "audioData":  ""
                     }
                 ],
-    "version":  "v20261128-1716",
-    "downloadLink":  "=app_2026-11-28_17-15-55"
+    "version":  "v20261128-1908",
+    "downloadLink":  "=app_2026-11-28_19-07-35"
 };
