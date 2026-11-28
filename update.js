@@ -1,8 +1,8 @@
 window.MBK_REMOTE_UPDATE = {
-  "version": "v3.6",
+  "version": "v3.7",
   "mantras": [
     {
-      "id": "m_gh_hreem_v35",
+      "id": "m1",
       "section": "beej",
       "akshar": "ह",
       "deva": "ह्रीं",
