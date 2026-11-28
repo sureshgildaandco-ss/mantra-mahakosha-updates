@@ -41,7 +41,7 @@ window.MBK_REMOTE_UPDATE = {
                          "en":  "Vedic"
                      }
                  ],
-    "appVersion":  "v20261128-1626",
+    "appVersion":  "app_2026-11-28_17-15-55",
     "mantras":  [
                     {
                         "id":  "m1",
@@ -1625,6 +1625,6 @@ window.MBK_REMOTE_UPDATE = {
                         "audioData":  ""
                     }
                 ],
-    "version":  "v20261128-1626",
-    "downloadLink":  "https://sureshgildaandco-ss.github.io/mantra-mahakosha-updates/beej_mantra_kosha.html"
+    "version":  "v20261128-1716",
+    "downloadLink":  "=app_2026-11-28_17-15-55"
 };
