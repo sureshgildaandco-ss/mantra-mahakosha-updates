@@ -361,7 +361,7 @@
       "meaningHi": "शनि बीज मंत्र; धैर्य, न्याय, कर्म-अनुशासन और वैराग्य हेतु।",
       "meaningEn": "Shani beej mantra for patience, discipline, and steadiness.",
       "ref": "बीज मंत्र महाकोश (नवग्रह बीज मंत्र)",
-      "viniyoga": "ओष्ठ्य 'प्' + रेफ + दीर्घ आकार + अनुस्वार",
+      "viniyoga": "संयुक्त प्र + दीर्घ आ + अनुस्वार",
       "pitfall": "दीर्घ आकार और अनुस्वार नाद को शांत एवं स्थिर रखें।",
       "audioData": ""
     },
@@ -856,23 +856,6 @@
       "ref": "बीज मंत्र महाकोश - 4. नवग्रह बीज",
       "viniyoga": "संयुक्त द्र + दीर्घ आ + अनुस्वार",
       "pitfall": "संयुक्त 'द्र' का स्पष्ट उच्चारण करें।",
-      "audioData": ""
-    },
-    {
-      "id": "pdf_c029",
-      "section": "vedic",
-      "akshar": "प",
-      "deva": "प्रां",
-      "split": "प् + र् + आ + ं",
-      "enPron": "Praam",
-      "iast": "prāṁ",
-      "deityHi": "शनि ग्रह (प्रजापति / यम)",
-      "deityEn": "Shani / Saturn",
-      "meaningHi": "शनि बीज; धैर्य, न्याय, कर्म-अनुशासन और वैराग्य।",
-      "meaningEn": "Shani seed for patience and discipline.",
-      "ref": "बीज मंत्र महाकोश - 4. नवग्रह बीज",
-      "viniyoga": "संयुक्त प्र + दीर्घ आ + अनुस्वार",
-      "pitfall": "स्थिर व शांत उच्चारण रखें।",
       "audioData": ""
     },
     {
@@ -1897,8 +1880,8 @@
     }
   ],
   "schemaVersion": 1,
-  "releasedAt": "2026-11-29T17:41:15.717Z",
-  "version": "v20261129174115",
-  "appVersion": "app_2026-11-29T17:41:15.717Z",
+  "releasedAt": "2026-11-29T17:59:17.604Z",
+  "version": "v20261129175917",
+  "appVersion": "app_2026-11-29T17:59:17.604Z",
   "downloadLink": "https://sureshgildaandco-ss.github.io/mantra-mahakosha-updates/"
 }
