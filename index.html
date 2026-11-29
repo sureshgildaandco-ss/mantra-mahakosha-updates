@@ -23,48 +23,36 @@ article { border-top: 1px solid #d2b69d; padding: .9rem 0; overflow-wrap: anywhe
 <main>
 <h1>मंत्र एवं बीज महाकोश</h1>
 <p>मंत्रों के अर्थ, उच्चारण और जप का अध्ययन करें। Explore mantra meanings, pronunciation, and japa practice.</p>
-<p id="notice" role="status" aria-live="polite"></p>
+
 
 <p>
   <a href="./beej_mantra_kosha.html">अध्ययन करें / Study</a> ·
-  <a href="./beej_mantra_kosha.html" download>ऑफ़लाइन डाउनलोड / Download</a> ·
+  <a href="./beej_mantra_kosha.html" id="download" download>ऑफ़लाइन डाउनलोड / Download</a> ·
   <a href="#feedback">सुझाव भेजें / Send Feedback</a>
 </p>
-<details id="adminLoginPanel">
-  <summary>Admin sign in</summary>
-  <form id="adminLogin">
-    <label>Email <input id="adminEmail" type="email" autocomplete="username" required></label>
-    <label>Password <input id="adminPassword" type="password" autocomplete="current-password" required></label>
-    <button>Sign in</button>
-  </form>
-</details>
-<button id="logout" hidden>Admin sign out</button>
 <section id="learner">
   <form id="feedback">
     <h2>सुझाव / Feedback</h2>
+    <p><a id="backToStudy" href="./beej_mantra_kosha.html">← अध्ययन पर वापस / Back to Study</a></p>
+    <p id="notice" role="status" aria-live="polite"></p>
     <p id="related"></p>
     <label>आपका नाम / Your name <input id="feedbackName" maxlength="100" autocomplete="name" required></label>
     <label>प्रकार / Type
       <select id="category"><option>general</option><option>correction</option><option>new mantra</option></select>
     </label>
     <label>संदेश / Message <textarea id="message" maxlength="3850" required></textarea></label>
-    <label>फ़ाइलें / Attachments <input type="file" id="files" multiple accept="image/jpeg,image/png,application/pdf"></label>
-    <small>Up to three JPG, PNG or PDF files, 5 MB each.</small>
+    <label>फ़ाइलें / Attachments <input type="file" id="files" multiple accept="image/jpeg,image/png,application/pdf,audio/*,.aac,.aiff,.amr,.ape,.flac,.m4a,.mid,.midi,.mp3,.oga,.ogg,.opus,.wav,.weba,.webm,.wma,.wv,.3gp"></label>
+    <small>Up to three files. Audio: 15 MB each. JPG, PNG and PDF: 5 MB each.</small>
     <div id="fileNames" aria-live="polite"></div>
     <button id="clearFiles" type="button">फ़ाइलें हटाएँ / Clear files</button>
     <button>सुझाव भेजें / Submit feedback</button>
+    <a id="feedbackDone" href="./beej_mantra_kosha.html" hidden>← अध्ययन पर वापस / Back to Study</a>
   </form>
 
   <h2>मेरे सुझाव / My Feedback</h2>
   <div id="myList"></div>
-  <button id="admin" hidden>Admin dashboard</button>
-  <form id="mfa" hidden>
-    <p id="mfaSecret"></p>
-    <label>Authenticator code <input id="mfaCode" inputmode="numeric" required></label>
-    <button>Verify</button>
-  </form>
-  <section id="review" hidden><h2>Feedback dashboard</h2><div id="adminList"></div></section>
 </section>
+<p><a href="./admin.html">प्राप्त सुझाव / Feedback Inbox</a></p>
 </main>
 <script src="portal-config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
@@ -82,8 +70,46 @@ article { border-top: 1px solid #d2b69d; padding: .9rem 0; overflow-wrap: anywhe
   const mantra = (params.get("mantra") || "").slice(0, 100);
   $("related").textContent = (params.get("label") || "").slice(0, 250);
   if (mantra) $("category").value = "correction";
+  if (params.get("from") === "study" && document.referrer && history.length > 1) {
+    const previous = new URL(document.referrer);
+    if (previous.origin === location.origin && previous.pathname.endsWith("/beej_mantra_kosha.html")) {
+      for (const id of ["backToStudy", "feedbackDone"]) {
+        $(id).onclick = event => { event.preventDefault(); history.back(); };
+      }
+    }
+  }
 
-  let user, factor, feedbackId;
+  let user, feedbackId;
+function attachmentType(file) {
+  const images = { "image/jpeg": "jpg", "image/png": "png", "application/pdf": "pdf" };
+  const formats = /^(aac|ac3|aif|aifc|aiff|alac|amr|ape|au|awb|caf|dff|dsf|dts|eac3|flac|gsm|m4a|m4b|m4p|m4r|mid|midi|mka|mp2|mp3|mpga|oga|ogg|opus|qcp|ra|ram|rf64|snd|spx|tta|voc|wav|wave|weba|webm|wma|wv|3ga|3gp|3gpp|3g2)$/;
+  const extension = file.name.split(".").pop().toLowerCase();
+  const image = images[file.type];
+  const audio = file.type.startsWith("audio/") ||
+    (formats.test(extension) && /^(|application\/(octet-stream|ogg)|video\/(webm|mp4|3gpp2?))$/.test(file.type));
+
+  if (!image && !audio) return null;
+  return {
+    suffix: image || "audio",
+    type: image ? file.type : "application/octet-stream",
+    label: image ? image.toUpperCase() : formats.test(extension) ? extension.toUpperCase() : "Audio",
+    name: file.name.replace(/[\\/\x00-\x1f\x7f:]/g, "_").slice(0, 180),
+    size: file.size
+  };
+}
+function attachmentLimit(detail) {
+  return (detail.suffix === "audio" ? 15 : 5) * 1024 * 1024;
+}
+
+function attachmentDownloadName(file, index, detail) {
+  const suffix = file.split(".").pop();
+  const name = String(detail?.name || "Attachment " + (index + 1));
+  const extension = name.split(".").pop().toLowerCase();
+  const knownAudio = /^(aac|ac3|aif|aifc|aiff|alac|amr|ape|au|awb|caf|dff|dsf|dts|eac3|flac|gsm|m4a|m4b|m4p|m4r|mid|midi|mka|mp2|mp3|mpga|oga|ogg|opus|qcp|ra|ram|rf64|snd|spx|tta|voc|wav|wave|weba|webm|wma|wv|3ga|3gp|3gpp|3g2)$/;
+  const safeSuffix = suffix === "audio" && knownAudio.test(extension) ? extension : suffix;
+  const stem = name.replace(/\.[^.]+$/, "").replace(/[\\/:*?"<>|\x00-\x1f\x7f]/g, "_").slice(0, 150);
+  return (stem || "Attachment " + (index + 1)) + "." + safeSuffix;
+}
   const value = async promise => {
     const { data, error } = await promise;
     if (error) throw error;
@@ -107,45 +133,18 @@ article { border-top: 1px solid #d2b69d; padding: .9rem 0; overflow-wrap: anywhe
     });
   }
 
-  on("adminLogin", async () => {
-    const email = $("adminEmail").value.trim();
-    const password = $("adminPassword").value;
-    try { await value(db.auth.signInWithPassword({ email, password })); }
-    finally { $("adminLogin").reset(); }
-    feedbackId = undefined;
-    await refresh();
-  }, "submit");
-
-  on("logout", async () => {
-    await value(db.auth.signOut());
-    $("mfaSecret").textContent = "";
-    $("mfaCode").value = "";
-    feedbackId = undefined;
-    await refresh();
-  });
-
   async function refresh() {
     const { session } = await value(db.auth.getSession());
     user = session?.user;
-    $("admin").hidden = true;
-    $("mfa").hidden = true;
-    $("review").hidden = true;
-    $("adminList").replaceChildren();
-    $("myList").replaceChildren();
-    const signedIn = Boolean(user && !user.is_anonymous);
-    $("adminLoginPanel").hidden = signedIn;
-    $("logout").hidden = !signedIn;
-    if (signedIn) $("admin").hidden = !(await value(db.rpc("mbk_admin_member")));
     if (user) {
       $("feedbackName").value ||= user.user_metadata?.display_name || "";
-      await list(false);
+      await list();
     }
   }
 
   const pickerState = (function attachmentPicker() {
   const input = $("files");
   const details = $("fileNames");
-  const types = { "image/jpeg": "JPG", "image/png": "PNG", "application/pdf": "PDF" };
   const selected = [];
 
   function render(note = "") {
@@ -156,7 +155,7 @@ article { border-top: 1px solid #d2b69d; padding: .9rem 0; overflow-wrap: anywhe
     selected.forEach((file, index) => {
       const row = document.createElement("li");
       const size = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(file.size / 1024);
-      row.append(document.createTextNode(`${file.name} · ${types[file.type]} · ${size} KB `));
+      row.append(document.createTextNode(`${file.name} · ${attachmentType(file).label} · ${size} KB `));
 
       const remove = document.createElement("button");
       remove.type = "button";
@@ -182,8 +181,8 @@ article { border-top: 1px solid #d2b69d; padding: .9rem 0; overflow-wrap: anywhe
   input.onchange = () => {
     const notes = new Set();
     for (const file of input.files) {
-      if (!types[file.type] || file.size > 5 * 1024 * 1024) {
-        notes.add("Use JPG, PNG or PDF files up to 5 MB each.");
+      if (!attachmentType(file) || file.size > attachmentLimit(attachmentType(file))) {
+        notes.add("Use audio up to 15 MB, or JPG, PNG and PDF up to 5 MB each.");
         continue;
       }
       if (selected.some(item => item.name === file.name && item.size === file.size &&
@@ -211,13 +210,12 @@ article { border-top: 1px solid #d2b69d; padding: .9rem 0; overflow-wrap: anywhe
 
   on("feedback", async () => {
     const files = pickerState.files();
-    const types = { "image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf" };
+    const details = files.map(attachmentType);
     const display_name = $("feedbackName").value.trim();
     const feedback = $("message").value.trim();
     if (!display_name || !feedback) throw Error("Enter your name and message.");
-    const message = "Name / नाम: " + display_name + "\n\n" + feedback;
-    if (files.length > 3 || files.some(file => !types[file.type] || file.size > 5 * 1024 * 1024)) {
-      throw Error("Choose up to three JPG, PNG or PDF files, 5 MB each.");
+    if (files.length > 3 || details.some((file, index) => !file || files[index].size > attachmentLimit(file))) {
+      throw Error("Choose up to three files. Audio: 15 MB each. JPG, PNG and PDF: 5 MB each.");
     }
 
     if (!user) {
@@ -227,19 +225,19 @@ article { border-top: 1px solid #d2b69d; padding: .9rem 0; overflow-wrap: anywhe
     if (!user) throw Error("Guest sign-in is unavailable. Please try again.");
     feedbackId ||= crypto.randomUUID();
     const folder = user.id + "/" + feedbackId + "/";
-    const attachments = files.map((file, index) => folder + index + "." + types[file.type]);
+    const attachments = details.map((file, index) => folder + index + "." + file.suffix);
     const table = db.from("mbk_feedback");
     const existing = await value(table.select("id").eq("id", feedbackId).maybeSingle());
 
     if (!existing) {
       for (let i = 0; i < files.length; i++) {
-        await value(db.storage.from("mbk-evidence").upload(attachments[i], files[i], {
-          contentType: files[i].type, upsert: true
+        await value(db.storage.from("mbk-evidence").upload(attachments[i], new Blob([files[i]], { type: details[i].type }), {
+          contentType: details[i].type, upsert: true
         }));
       }
       await value(table.insert({
-        id: feedbackId, owner: user.id, message, mantra,
-        category: $("category").value, attachments
+        id: feedbackId, owner: user.id, sender_name: display_name, message: feedback, mantra,
+        category: $("category").value, attachments, attachment_details: details.map(({name, label, size}) => ({name, label, size}))
       }));
     }
 
@@ -250,7 +248,8 @@ article { border-top: 1px solid #d2b69d; padding: .9rem 0; overflow-wrap: anywhe
     if (mantra) $("category").value = "correction";
     pickerState.reset();
     notice("Feedback received / सुझाव प्राप्त हुआ · " + reference);
-    await list(false);
+    $("feedbackDone").hidden = false;
+    await list();
   }, "submit");
 
   function line(parent, text, tag = "p") {
@@ -260,84 +259,32 @@ article { border-top: 1px solid #d2b69d; padding: .9rem 0; overflow-wrap: anywhe
     return element;
   }
 
-  async function list(admin) {
-    const container = $(admin ? "adminList" : "myList");
-    const query = db.from("mbk_feedback").select("*").order("created_at", { ascending: false }).limit(100);
-    const rows = await value(admin ? query : query.eq("owner", user.id));
-    const people = admin ? await value(db.rpc("mbk_registered_learners")) : [];
-    const byId = new Map(people.map(person => [person.id, person]));
+  async function list() {
+    const rows = await value(db.from("mbk_feedback").select("*").eq("owner", user.id)
+      .order("created_at", { ascending: false }).limit(100));
+    const container = $("myList");
     container.replaceChildren();
-
-    if (admin) {
-      line(container, "Verified accounts (" + people.length + ")", "h3");
-      for (const person of people) {
-        line(container, [person.name, person.phone, person.email].filter(Boolean).join(" · "));
-      }
-    }
-
     for (const row of rows) {
       const card = document.createElement("article");
       container.append(card);
-      line(card, [row.category, row.status, row.mantra, byId.get(row.owner)?.name,
-        new Date(row.created_at).toLocaleString()].filter(Boolean).join(" · "), "strong");
-      line(card, row.message);
-
+      line(card, [row.category, row.status, new Date(row.created_at).toLocaleString()].join(" · "), "strong");
+      line(card, row.sender_name ? row.message : row.message.replace(/^Name \/ नाम: [^\r\n]+\r?\n\r?\n/, ""));
       row.attachments.forEach((file, index) => {
-        const button = line(card, "Attachment " + (index + 1), "button");
+        const detail = row.attachment_details?.[index];
+        const button = line(card, detail?.name || "Attachment " + (index + 1), "button");
         button.onclick = async () => {
           try {
-            const { signedUrl } = await value(db.storage.from("mbk-evidence")
-              .createSignedUrl(file, 60, { download: true }));
+            const { signedUrl } = await value(db.storage.from("mbk-evidence").createSignedUrl(file, 60, {
+              download: attachmentDownloadName(file, index, detail)
+            }));
             const link = document.createElement("a");
             link.href = signedUrl;
             link.click();
           } catch (error) { notice(error.message); }
         };
       });
-
-      if (admin) {
-        const select = document.createElement("select");
-        select.setAttribute("aria-label", "Feedback status");
-        for (const status of ["new", "in review", "resolved"]) {
-          select.add(new Option(status, status, false, row.status === status));
-        }
-        card.append(select);
-        select.onchange = async () => {
-          try {
-            await value(db.from("mbk_feedback").update({ status: select.value }).eq("id", row.id).select("id").single());
-            row.status = select.value;
-          } catch (error) { select.value = row.status; notice(error.message); }
-        };
-      }
     }
   }
-
-  on("admin", async () => {
-    const assurance = await value(db.auth.mfa.getAuthenticatorAssuranceLevel());
-    if (assurance.currentLevel === "aal2") {
-      $("review").hidden = false;
-      await list(true);
-      return;
-    }
-
-    const { totp } = await value(db.auth.mfa.listFactors());
-    factor = totp[0]?.id;
-    if (!factor) {
-      const enrolled = await value(db.auth.mfa.enroll({ factorType: "totp" }));
-      factor = enrolled.id;
-      $("mfaSecret").textContent = "Add this key to your authenticator app: " + enrolled.totp.secret;
-    }
-    $("mfa").hidden = false;
-  });
-
-  on("mfa", async () => {
-    await value(db.auth.mfa.challengeAndVerify({ factorId: factor, code: $("mfaCode").value.trim() }));
-    $("mfaSecret").textContent = "";
-    $("mfaCode").value = "";
-    $("mfa").hidden = true;
-    $("review").hidden = false;
-    await list(true);
-  }, "submit");
 
   refresh().catch(error => notice(error.message));
 })();
