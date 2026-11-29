@@ -1,0 +1,346 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>मंत्र एवं बीज महाकोश</title>
+<style>
+:root { font: 17px system-ui; color: #30241c; background: #faf3e6; }
+main { max-width: 54rem; margin: 4vh auto; padding: 1.25rem; }
+h1 { color: #762e23; }
+label { display: block; margin: .65rem 0; }
+button, input, select, textarea { font: inherit; padding: .55rem; border: 1px solid #aa8d71; border-radius: .4rem; }
+button { background: #762e23; color: white; margin: .2rem; cursor: pointer; }
+button:disabled { opacity: .55; }
+textarea { width: 95%; min-height: 6rem; }
+iframe { width: 100%; height: 80vh; border: 1px solid #aa8d71; }
+article { border-top: 1px solid #d2b69d; padding: .9rem 0; overflow-wrap: anywhere; }
+#notice { color: #762e23; }
+[hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+<h1>मंत्र एवं बीज महाकोश</h1>
+<p>मंत्रों के अर्थ, उच्चारण और जप का अध्ययन करें। Explore mantra meanings, pronunciation, and japa practice.</p>
+<p id="notice" role="status" aria-live="polite"></p>
+
+<p>
+  <a href="./beej_mantra_kosha.html">अध्ययन करें / Study</a> ·
+  <a href="./beej_mantra_kosha.html" download>ऑफ़लाइन डाउनलोड / Download</a> ·
+  <a href="#feedback">सुझाव भेजें / Send Feedback</a>
+</p>
+<details id="adminLoginPanel">
+  <summary>Admin sign in</summary>
+  <form id="adminLogin">
+    <label>Email <input id="adminEmail" type="email" autocomplete="username" required></label>
+    <label>Password <input id="adminPassword" type="password" autocomplete="current-password" required></label>
+    <button>Sign in</button>
+  </form>
+</details>
+<button id="logout" hidden>Admin sign out</button>
+<section id="learner">
+  <form id="feedback">
+    <h2>सुझाव / Feedback</h2>
+    <p id="related"></p>
+    <label>आपका नाम / Your name <input id="feedbackName" maxlength="100" autocomplete="name" required></label>
+    <label>प्रकार / Type
+      <select id="category"><option>general</option><option>correction</option><option>new mantra</option></select>
+    </label>
+    <label>संदेश / Message <textarea id="message" maxlength="3850" required></textarea></label>
+    <label>फ़ाइलें / Attachments <input type="file" id="files" multiple accept="image/jpeg,image/png,application/pdf"></label>
+    <small>Up to three JPG, PNG or PDF files, 5 MB each.</small>
+    <div id="fileNames" aria-live="polite"></div>
+    <button id="clearFiles" type="button">फ़ाइलें हटाएँ / Clear files</button>
+    <button>सुझाव भेजें / Submit feedback</button>
+  </form>
+
+  <h2>मेरे सुझाव / My Feedback</h2>
+  <div id="myList"></div>
+  <button id="admin" hidden>Admin dashboard</button>
+  <form id="mfa" hidden>
+    <p id="mfaSecret"></p>
+    <label>Authenticator code <input id="mfaCode" inputmode="numeric" required></label>
+    <button>Verify</button>
+  </form>
+  <section id="review" hidden><h2>Feedback dashboard</h2><div id="adminList"></div></section>
+</section>
+</main>
+<script src="portal-config.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.49.4/dist/umd/supabase.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const notice = text => { $("notice").textContent = text; };
+  if (!window.MBK_CONFIG?.url || !window.MBK_CONFIG?.key || !window.supabase) {
+    notice("Registration is being configured. / पंजीकरण की तैयारी जारी है।");
+    return;
+  }
+
+  const db = window.supabase.createClient(MBK_CONFIG.url, MBK_CONFIG.key);
+  const params = new URLSearchParams(location.search);
+  const mantra = (params.get("mantra") || "").slice(0, 100);
+  $("related").textContent = (params.get("label") || "").slice(0, 250);
+  if (mantra) $("category").value = "correction";
+
+  let user, factor, feedbackId;
+  const value = async promise => {
+    const { data, error } = await promise;
+    if (error) throw error;
+    return data;
+  };
+
+  function on(id, handler, event = "click") {
+    $(id).addEventListener(event, async e => {
+      e.preventDefault();
+      const target = e.currentTarget;
+      const buttons = target.matches("button") ? [target] : [...target.querySelectorAll("button")];
+      buttons.forEach(button => { button.disabled = true; });
+      if (target.id === "feedback") $("files").disabled = true;
+      notice("");
+      try { await handler(); }
+      catch (error) { notice(error.message || "Please try again."); }
+      finally {
+        buttons.forEach(button => { button.disabled = false; });
+        if (target.id === "feedback") $("files").disabled = false;
+      }
+    });
+  }
+
+  on("adminLogin", async () => {
+    const email = $("adminEmail").value.trim();
+    const password = $("adminPassword").value;
+    try { await value(db.auth.signInWithPassword({ email, password })); }
+    finally { $("adminLogin").reset(); }
+    feedbackId = undefined;
+    await refresh();
+  }, "submit");
+
+  on("logout", async () => {
+    await value(db.auth.signOut());
+    $("mfaSecret").textContent = "";
+    $("mfaCode").value = "";
+    feedbackId = undefined;
+    await refresh();
+  });
+
+  async function refresh() {
+    const { session } = await value(db.auth.getSession());
+    user = session?.user;
+    $("admin").hidden = true;
+    $("mfa").hidden = true;
+    $("review").hidden = true;
+    $("adminList").replaceChildren();
+    $("myList").replaceChildren();
+    const signedIn = Boolean(user && !user.is_anonymous);
+    $("adminLoginPanel").hidden = signedIn;
+    $("logout").hidden = !signedIn;
+    if (signedIn) $("admin").hidden = !(await value(db.rpc("mbk_admin_member")));
+    if (user) {
+      $("feedbackName").value ||= user.user_metadata?.display_name || "";
+      await list(false);
+    }
+  }
+
+  const pickerState = (function attachmentPicker() {
+  const input = $("files");
+  const details = $("fileNames");
+  const types = { "image/jpeg": "JPG", "image/png": "PNG", "application/pdf": "PDF" };
+  const selected = [];
+
+  function render(note = "") {
+    const summary = document.createElement("p");
+    summary.textContent = `${selected.length} of 3 files selected / ${selected.length} फ़ाइलें चुनी गईं`;
+    const list = document.createElement("ul");
+
+    selected.forEach((file, index) => {
+      const row = document.createElement("li");
+      const size = new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(file.size / 1024);
+      row.append(document.createTextNode(`${file.name} · ${types[file.type]} · ${size} KB `));
+
+      const remove = document.createElement("button");
+      remove.type = "button";
+      remove.textContent = "हटाएँ / Remove";
+      remove.setAttribute("aria-label", `Remove ${file.name}`);
+      remove.onclick = () => {
+        selected.splice(index, 1);
+        render();
+        input.focus();
+      };
+      row.append(remove);
+      list.append(row);
+    });
+
+    details.replaceChildren(summary, list);
+    if (note) {
+      const status = document.createElement("p");
+      status.textContent = note;
+      details.append(status);
+    }
+  }
+
+  input.onchange = () => {
+    const notes = new Set();
+    for (const file of input.files) {
+      if (!types[file.type] || file.size > 5 * 1024 * 1024) {
+        notes.add("Use JPG, PNG or PDF files up to 5 MB each.");
+        continue;
+      }
+      if (selected.some(item => item.name === file.name && item.size === file.size &&
+          item.lastModified === file.lastModified && item.type === file.type)) continue;
+      if (selected.length >= 3) {
+        notes.add("Maximum three files. Remove a file to add another.");
+        break;
+      }
+      selected.push(file);
+    }
+    input.value = "";
+    render([...notes].join(" "));
+  };
+
+  function reset() {
+    selected.length = 0;
+    input.value = "";
+    render();
+  }
+
+  $("clearFiles").onclick = reset;
+  render();
+  return { files: () => [...selected], reset };
+})();
+
+  on("feedback", async () => {
+    const files = pickerState.files();
+    const types = { "image/png": "png", "image/jpeg": "jpg", "application/pdf": "pdf" };
+    const display_name = $("feedbackName").value.trim();
+    const feedback = $("message").value.trim();
+    if (!display_name || !feedback) throw Error("Enter your name and message.");
+    const message = "Name / नाम: " + display_name + "\n\n" + feedback;
+    if (files.length > 3 || files.some(file => !types[file.type] || file.size > 5 * 1024 * 1024)) {
+      throw Error("Choose up to three JPG, PNG or PDF files, 5 MB each.");
+    }
+
+    if (!user) {
+      const guest = await value(db.auth.signInAnonymously({ options: { data: { display_name } } }));
+      user = guest.user;
+    }
+    if (!user) throw Error("Guest sign-in is unavailable. Please try again.");
+    feedbackId ||= crypto.randomUUID();
+    const folder = user.id + "/" + feedbackId + "/";
+    const attachments = files.map((file, index) => folder + index + "." + types[file.type]);
+    const table = db.from("mbk_feedback");
+    const existing = await value(table.select("id").eq("id", feedbackId).maybeSingle());
+
+    if (!existing) {
+      for (let i = 0; i < files.length; i++) {
+        await value(db.storage.from("mbk-evidence").upload(attachments[i], files[i], {
+          contentType: files[i].type, upsert: true
+        }));
+      }
+      await value(table.insert({
+        id: feedbackId, owner: user.id, message, mantra,
+        category: $("category").value, attachments
+      }));
+    }
+
+    const reference = feedbackId;
+    feedbackId = undefined;
+    $("feedback").reset();
+    $("feedbackName").value = display_name;
+    if (mantra) $("category").value = "correction";
+    pickerState.reset();
+    notice("Feedback received / सुझाव प्राप्त हुआ · " + reference);
+    await list(false);
+  }, "submit");
+
+  function line(parent, text, tag = "p") {
+    const element = document.createElement(tag);
+    element.textContent = text;
+    parent.append(element);
+    return element;
+  }
+
+  async function list(admin) {
+    const container = $(admin ? "adminList" : "myList");
+    const query = db.from("mbk_feedback").select("*").order("created_at", { ascending: false }).limit(100);
+    const rows = await value(admin ? query : query.eq("owner", user.id));
+    const people = admin ? await value(db.rpc("mbk_registered_learners")) : [];
+    const byId = new Map(people.map(person => [person.id, person]));
+    container.replaceChildren();
+
+    if (admin) {
+      line(container, "Verified accounts (" + people.length + ")", "h3");
+      for (const person of people) {
+        line(container, [person.name, person.phone, person.email].filter(Boolean).join(" · "));
+      }
+    }
+
+    for (const row of rows) {
+      const card = document.createElement("article");
+      container.append(card);
+      line(card, [row.category, row.status, row.mantra, byId.get(row.owner)?.name,
+        new Date(row.created_at).toLocaleString()].filter(Boolean).join(" · "), "strong");
+      line(card, row.message);
+
+      row.attachments.forEach((file, index) => {
+        const button = line(card, "Attachment " + (index + 1), "button");
+        button.onclick = async () => {
+          try {
+            const { signedUrl } = await value(db.storage.from("mbk-evidence")
+              .createSignedUrl(file, 60, { download: true }));
+            const link = document.createElement("a");
+            link.href = signedUrl;
+            link.click();
+          } catch (error) { notice(error.message); }
+        };
+      });
+
+      if (admin) {
+        const select = document.createElement("select");
+        select.setAttribute("aria-label", "Feedback status");
+        for (const status of ["new", "in review", "resolved"]) {
+          select.add(new Option(status, status, false, row.status === status));
+        }
+        card.append(select);
+        select.onchange = async () => {
+          try {
+            await value(db.from("mbk_feedback").update({ status: select.value }).eq("id", row.id).select("id").single());
+            row.status = select.value;
+          } catch (error) { select.value = row.status; notice(error.message); }
+        };
+      }
+    }
+  }
+
+  on("admin", async () => {
+    const assurance = await value(db.auth.mfa.getAuthenticatorAssuranceLevel());
+    if (assurance.currentLevel === "aal2") {
+      $("review").hidden = false;
+      await list(true);
+      return;
+    }
+
+    const { totp } = await value(db.auth.mfa.listFactors());
+    factor = totp[0]?.id;
+    if (!factor) {
+      const enrolled = await value(db.auth.mfa.enroll({ factorType: "totp" }));
+      factor = enrolled.id;
+      $("mfaSecret").textContent = "Add this key to your authenticator app: " + enrolled.totp.secret;
+    }
+    $("mfa").hidden = false;
+  });
+
+  on("mfa", async () => {
+    await value(db.auth.mfa.challengeAndVerify({ factorId: factor, code: $("mfaCode").value.trim() }));
+    $("mfaSecret").textContent = "";
+    $("mfaCode").value = "";
+    $("mfa").hidden = true;
+    $("review").hidden = false;
+    await list(true);
+  }, "submit");
+
+  refresh().catch(error => notice(error.message));
+})();
+</script>
+</body>
+</html>
